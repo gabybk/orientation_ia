@@ -351,3 +351,104 @@ function afficherResultats(listeIA) {
     conteneurListe.innerHTML += cardHTML;
   });
 }
+
+/* MINI-CHATBOT D'ORIENTATION : questionnaire guidé sans collecte de données. */
+let etapeChat = 0;
+let choixUtilisateur = { installation: "Tous", utilite: "Tous", gratuit: false };
+function toggleChatbot(forceOpen) {
+  const win = document.getElementById('chatbot-window');
+  const bubble = document.getElementById('chatbot-bubble');
+  if (!win || !bubble) return;
+  const open = typeof forceOpen === 'boolean' ? forceOpen : win.classList.contains('hidden');
+  win.classList.toggle('hidden', !open);
+  bubble.setAttribute('aria-expanded', String(open));
+}
+function ajouterMessageChat(texte, expediteur) {
+  const zone = document.getElementById('chatbot-messages');
+  if (!zone) return;
+  const msg = document.createElement('div');
+  msg.className = 'message ' + (expediteur === 'user' ? 'user-message' : 'bot-message');
+  msg.textContent = String(texte);
+  zone.appendChild(msg);
+  zone.scrollTop = zone.scrollHeight;
+}
+function afficherOptionsChat(options) {
+  const zone = document.getElementById('chatbot-options');
+  if (!zone) return;
+  zone.replaceChildren();
+  options.forEach(option => {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn-chat-option'; btn.textContent = option.texte;
+    btn.addEventListener('click', () => traiterChoixChat(option.valeur, option.texte));
+    zone.appendChild(btn);
+  });
+}
+function demarrerDiagnostic() {
+  etapeChat = 1;
+  ajouterMessageChat("Souhaitez-vous installer l'IA sur votre ordinateur ou l'utiliser sur Internet ?", "bot");
+  afficherOptionsChat([
+    {texte:"💻 Strictement en local",valeur:"Local"},
+    {texte:"☁️ Sur Internet / Cloud",valeur:"serveur"},
+    {texte:"🤷 Peu importe",valeur:"Tous"}
+  ]);
+}
+function traiterChoixChat(valeur, texte) {
+  ajouterMessageChat(texte, "user");
+  if (etapeChat === 1) {
+    choixUtilisateur.installation = valeur; etapeChat = 2;
+    ajouterMessageChat("Quelle sera l'utilisation principale ?", "bot");
+    afficherOptionsChat([
+      {texte:"✍️ Rédiger / Résumer",valeur:"Généraliste"},
+      {texte:"💻 Programmer / Coder",valeur:"Programmation"},
+      {texte:"🎨 Créer des images",valeur:"Image"},
+      {texte:"📚 Recherche / Études",valeur:"Recherche"},
+      {texte:"🌍 Tous les domaines",valeur:"Tous"}
+    ]);
+  } else if (etapeChat === 2) {
+    choixUtilisateur.utilite = valeur; etapeChat = 3;
+    ajouterMessageChat("Souhaitez-vous privilégier les outils qui possèdent une version gratuite ?", "bot");
+    afficherOptionsChat([{texte:"🎁 Oui, gratuit en priorité",valeur:true},{texte:"💳 Peu importe le tarif",valeur:false}]);
+  } else if (etapeChat === 3) {
+    choixUtilisateur.gratuit = valeur;
+    appliquerChoixChatAuSysteme();
+  }
+}
+async function appliquerChoixChatAuSysteme() {
+  const install = document.getElementById('critere-installation');
+  const usage = document.getElementById('critere-utilite');
+  const free = document.getElementById('critere-gratuit');
+  if (install) install.value = choixUtilisateur.installation;
+  if (usage) usage.value = choixUtilisateur.utilite;
+  if (free) free.checked = choixUtilisateur.gratuit;
+  document.getElementById('chatbot-options')?.replaceChildren();
+  ajouterMessageChat("Je calcule vos recommandations…", "bot");
+  try {
+    await calculerRecommandations();
+    ajouterMessageChat("Diagnostic terminé ! Vos recommandations sont affichées dans la page.", "bot");
+    document.getElementById('resultats-section')?.scrollIntoView({behavior:'smooth'});
+    etapeChat = 4;
+  } catch (error) {
+    console.error("Erreur du diagnostic :", error);
+    ajouterMessageChat("Une erreur est survenue. Réessayez depuis le questionnaire principal.", "bot");
+  }
+}
+function reinitialiserChatbot() {
+  etapeChat = 0; choixUtilisateur = {installation:"Tous",utilite:"Tous",gratuit:false};
+  document.getElementById('chatbot-messages')?.replaceChildren();
+  ajouterMessageChat("Bonjour ! Je suis le conseiller d'orientation IA. 😊", "bot");
+  ajouterMessageChat("Je vais vous poser trois petites questions pour trouver des outils adaptés à vos besoins.", "bot");
+  const zone = document.getElementById('chatbot-options');
+  if (zone) {
+    zone.replaceChildren();
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn-chat-option'; btn.textContent = "Oui, c'est parti ! 🚀";
+    btn.addEventListener('click', demarrerDiagnostic);
+    zone.appendChild(btn);
+  }
+}
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('chatbot-bubble')?.addEventListener('click', () => toggleChatbot());
+  document.getElementById('chatbot-close')?.addEventListener('click', () => toggleChatbot(false));
+  document.getElementById('chatbot-reset')?.addEventListener('click', reinitialiserChatbot);
+  reinitialiserChatbot();
+});
