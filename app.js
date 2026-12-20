@@ -1,8 +1,6 @@
-// Configuration Supabase
-const SUPABASE_URL = "https://ohlxeskhravwrjumgtqs.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9obHhlc2tocmF2d3JqdW1ndHFzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM2NjgxNDYsImV4cCI6MjA5OTI0NDE0Nn0.KYjyx6SRdiq7D2gPB39lpHi6DhqiOXpQopSVC-Z-iSM";
+// Catalogue local : aucun appel réseau n'est nécessaire pour la démonstration.
+let listeOutilsCache = (window.OUTILS_IA_LOCAL || []).map(ia => ({...ia}));
 
-const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 // Sécurisation des données issues de Supabase avant insertion dans un template HTML.
 function escapeHTML(value) {
   const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -25,47 +23,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-// --- CHARGEMENT DES INFORMATIONS DU CATALOGUE RELATIONNEL ---
-async function chargerCatalogueRelationnel() {
-  const { data, error } = await client.from('ai_tools').select('name, ai_categories(categories(name)), ai_features(features(name)), ai_use_cases(score, use_cases(name))');
-  if (error) { console.warn("Catalogue complémentaire indisponible :", error.message); return []; }
-  return data || [];
-}
-function normaliserNomIA(nom) { return String(nom || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
-function enrichirOutilsAvecCatalogue(outils, catalogue) {
-  return outils.map(ia => {
-    const nom = normaliserNomIA(ia.nom || ia.IA);
-    const complement = catalogue.find(item => { const autreNom = normaliserNomIA(item.name); return nom === autreNom || nom.includes(autreNom) || autreNom.includes(nom); });
-    if (!complement) return ia;
-    ia.categoriesIA = (complement.ai_categories || []).map(x => x.categories && x.categories.name).filter(Boolean);
-    ia.fonctionnalitesIA = (complement.ai_features || []).map(x => x.features && x.features.name).filter(Boolean);
-    ia.casUtilisationIA = (complement.ai_use_cases || []).filter(x => x.use_cases && x.use_cases.name).sort((a,b)=>(b.score||0)-(a.score||0)).map(x=>x.use_cases.name);
-    return ia;
-  });
-}
-function genererInfosComplementaires(ia) {
-  const c=ia.categoriesIA||[], f=ia.fonctionnalitesIA||[], u=ia.casUtilisationIA||[];
-  let html='';
-  if(c.length) html += '<p><strong>Catégories :</strong> '+c.map(escapeHTML).join(', ')+'</p>';
-  if(f.length) html += '<p><strong>Fonctionnalités :</strong> '+f.slice(0,4).map(escapeHTML).join(', ')+'</p>';
-  if(u.length) html += '<p><strong>Exemples d’utilisation :</strong> '+u.slice(0,3).map(escapeHTML).join(', ')+'</p>';
-  return html;
-}
-
 async function initialiserApplication() {
-  try {
-    let { data: listeOutils, error } = await client.from('outils_ia').select('*');
-    if (error) {
-      console.error("Erreur Supabase :", error.message);
-      return;
-    }
-    const catalogue = await chargerCatalogueRelationnel();
-    listeOutils = enrichirOutilsAvecCatalogue(listeOutils, catalogue);
-    console.log("Connexion Supabase réussie, chargement de la vitrine...");
-    chargerVitrineCategories(listeOutils);
-  } catch (err) {
-    console.error("Erreur lors de l'initialisation :", err.message);
-  }
+  listeOutilsCache = (window.OUTILS_IA_LOCAL || []).map(ia => ({...ia}));
+  chargerVitrineCategories(listeOutilsCache);
+  const indicateur = document.getElementById('mode-demo');
+  if (indicateur) indicateur.textContent = 'Mode démonstration hors ligne : catalogue local chargé';
 }
 
 // --- FONCTION : CHARGER LA VITRINE SUR L'ACCUEIL ---
@@ -150,15 +112,7 @@ async function calculerRecommandations() {
   const langueSelectionnee = elLangue ? elLangue.value : "Tous";
   const veutGratuit = elGratuit ? elGratuit.checked : false;
 
-  let { data: listeOutils, error } = await client.from('outils_ia').select('*');
-
-  if (error) {
-    alert("Erreur lors de la récupération des données : " + error.message);
-    return;
-  }
-
-  const catalogue = await chargerCatalogueRelationnel();
-  listeOutils = enrichirOutilsAvecCatalogue(listeOutils, catalogue);
+  const listeOutils = listeOutilsCache.map(ia => ({...ia}));
 
   let tableRecommandations = listeOutils.map(ia => {
     let scoreAdéquation = 0;
