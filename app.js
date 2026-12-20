@@ -5,7 +5,8 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 // Sécurisation des données issues de Supabase avant insertion dans un template HTML.
 function escapeHTML(value) {
-  return String(value ?? '').replace(/[&<>\"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[char]));
+  const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  return String(value ?? "").replace(/[&<>"']/g, char => entities[char]);
 }
 function safeExternalUrl(value) {
   try { const url = new URL(String(value || ''), window.location.origin); return ['https:','http:'].includes(url.protocol) ? escapeHTML(url.href) : '#'; }
