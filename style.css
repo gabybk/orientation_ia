@@ -349,3 +349,6 @@ footer {
 .btn-chat-option{border:1px solid var(--primary);border-radius:8px;padding:8px 10px;background:transparent;color:var(--text-main);cursor:pointer;font-size:12px}
 .btn-chat-option:hover{background:var(--primary);color:#fff}
 @media(max-width:480px){#chatbot-bubble{right:14px;bottom:14px}.chatbot-window{right:14px;bottom:82px}}
+
+/* Indicateur du mode de démonstration hors connexion */
+.offline-status{display:inline-block;margin-top:14px;padding:7px 12px;border:1px solid var(--secondary);border-radius:20px;color:#6ee7b7;font-size:13px;background:rgba(16,185,129,.08)}
