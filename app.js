@@ -3,6 +3,15 @@ const SUPABASE_URL = "https://ohlxeskhravwrjumgtqs.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9obHhlc2tocmF2d3JqdW1ndHFzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM2NjgxNDYsImV4cCI6MjA5OTI0NDE0Nn0.KYjyx6SRdiq7D2gPB39lpHi6DhqiOXpQopSVC-Z-iSM";
 
 const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Sécurisation des données issues de Supabase avant insertion dans un template HTML.
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>\"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[char]));
+}
+function safeExternalUrl(value) {
+  try { const url = new URL(String(value || ''), window.location.origin); return ['https:','http:'].includes(url.protocol) ? escapeHTML(url.href) : '#'; }
+  catch (_) { return '#'; }
+}
+
 
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Tester la connexion et charger la vitrine d'accueil
@@ -36,9 +45,9 @@ function enrichirOutilsAvecCatalogue(outils, catalogue) {
 function genererInfosComplementaires(ia) {
   const c=ia.categoriesIA||[], f=ia.fonctionnalitesIA||[], u=ia.casUtilisationIA||[];
   let html='';
-  if(c.length) html += '<p><strong>Catégories :</strong> '+c.join(', ')+'</p>';
-  if(f.length) html += '<p><strong>Fonctionnalités :</strong> '+f.slice(0,4).join(', ')+'</p>';
-  if(u.length) html += '<p><strong>Exemples d’utilisation :</strong> '+u.slice(0,3).join(', ')+'</p>';
+  if(c.length) html += '<p><strong>Catégories :</strong> '+c.map(escapeHTML).join(', ')+'</p>';
+  if(f.length) html += '<p><strong>Fonctionnalités :</strong> '+f.slice(0,4).map(escapeHTML).join(', ')+'</p>';
+  if(u.length) html += '<p><strong>Exemples d’utilisation :</strong> '+u.slice(0,3).map(escapeHTML).join(', ')+'</p>';
   return html;
 }
 
@@ -81,13 +90,13 @@ function chargerVitrineCategories(outils) {
   }
 
   outilsSelectionnes.forEach(ia => {
-    let nomIA = ia.nom || ia.IA || 'Outil IA';
-    let utiliteIA = ia.utilite || ia.Utilité || 'Non spécifiée';
-    let coutIA = ia.cout_installation || ia.coût_installation || 'Non spécifié';
-    let lienIA = ia.lien_officiel || ia.Sources || '#';
-    let benchmark = ia.performance_benchmark || ia["Performance Benchmark (MMLU Pro / GPQA)"] || 'Standard';
-    let contexte = ia.taille_fenetre_contexte || ia["Taille de la Fenêtre de Contexte"] || 'Standard';
-    let langueIA = ia.langue || ia.Langues || ia["Langues Supportées"] || 'Multilingue';
+    let nomIA = escapeHTML(ia.nom || ia.IA || 'Outil IA');
+    let utiliteIA = escapeHTML(ia.utilite || ia.Utilité || 'Non spécifiée');
+    let coutIA = escapeHTML(ia.cout_installation || ia.coût_installation || 'Non spécifié');
+    let lienIA = safeExternalUrl(ia.lien_officiel || ia.Sources || '#');
+    let benchmark = escapeHTML(ia.performance_benchmark || ia["Performance Benchmark (MMLU Pro / GPQA)"] || 'Standard');
+    let contexte = escapeHTML(ia.taille_fenetre_contexte || ia["Taille de la Fenêtre de Contexte"] || 'Standard');
+    let langueIA = escapeHTML(ia.langue || ia.Langues || ia["Langues Supportées"] || 'Multilingue');
     
     let valeurInstallation = ia.type_installation || ia["type d'installation (local ou serveur)"] || "";
     let typeInstal = String(valeurInstallation).toLowerCase();
@@ -113,7 +122,7 @@ function chargerVitrineCategories(outils) {
           <p><strong>Raisonnement :</strong> ${benchmark}</p>
           <p><strong>Tarif :</strong> ${coutIA}</p>
         </div>
-        <a href="${lienIA}" target="_blank" class="btn-card" style="margin-top:15px; display:inline-block; text-align:center;">${texteActionBouton}</a>
+        <a href="${lienIA}" target="_blank" rel="noopener noreferrer nofollow" class="btn-card" style="margin-top:15px; display:inline-block; text-align:center;">${texteActionBouton}</a>
       </div>
     `;
     conteneurVitrine.innerHTML += cardHTML;
@@ -296,13 +305,13 @@ function afficherResultats(listeIA) {
   sectionResultats.classList.remove('hidden');
 
   listeIA.forEach((ia, index) => {
-    let nomIA = ia.nom || ia.IA || 'Outil IA';
-    let utiliteIA = ia.utilite || ia.Utilité || 'Non spécifiée';
-    let coutIA = ia.cout_installation || ia.coût_installation || 'Non spécifié';
-    let lienIA = ia.lien_officiel || ia.Sources || '#';
-    let benchmark = ia.performance_benchmark || ia["Performance Benchmark (MMLU Pro / GPQA)"] || 'Non évalué';
-    let contexte = ia.taille_fenetre_contexte || ia["Taille de la Fenêtre de Contexte"] || 'Standard';
-    let langueIA = ia.langue || ia.Langues || ia["Langues Supportées"] || 'Multilingue';
+    let nomIA = escapeHTML(ia.nom || ia.IA || 'Outil IA');
+    let utiliteIA = escapeHTML(ia.utilite || ia.Utilité || 'Non spécifiée');
+    let coutIA = escapeHTML(ia.cout_installation || ia.coût_installation || 'Non spécifié');
+    let lienIA = safeExternalUrl(ia.lien_officiel || ia.Sources || '#');
+    let benchmark = escapeHTML(ia.performance_benchmark || ia["Performance Benchmark (MMLU Pro / GPQA)"] || 'Non évalué');
+    let contexte = escapeHTML(ia.taille_fenetre_contexte || ia["Taille de la Fenêtre de Contexte"] || 'Standard');
+    let langueIA = escapeHTML(ia.langue || ia.Langues || ia["Langues Supportées"] || 'Multilingue');
     
     let valeurInstallation = ia.type_installation || ia["type d'installation (local ou serveur)"] || "";
     let typeInstal = String(valeurInstallation).toLowerCase();
@@ -314,7 +323,7 @@ function afficherResultats(listeIA) {
       blocDefautsHTML += `<div style="margin: 10px 0; padding: 8px; background: rgba(239, 68, 68, 0.1); border-left: 3px solid #ef4444; border-radius: 4px;">`;
       blocDefautsHTML += `<span style="font-size: 12px; font-weight: bold; color: #fca5a5; display: block; margin-bottom: 4px;">⚠️ Écarts constatés :</span>`;
       ia.criteresEchoues.forEach(defaut => {
-        blocDefautsHTML += `<span style="font-size: 12px; color: #f8fafc; display: block;">• ${defaut}</span>`;
+        blocDefautsHTML += `<span style="font-size: 12px; color: #f8fafc; display: block;">• ${escapeHTML(defaut)}</span>`;
       });
       blocDefautsHTML += `</div>`;
     } else {
@@ -345,7 +354,7 @@ function afficherResultats(listeIA) {
           
           ${blocDefautsHTML}
         </div>
-        <a href="${lienIA}" target="_blank" class="btn-card" style="margin-top:15px; display:inline-block;">${texteActionBoutonRecommandation}</a>
+        <a href="${lienIA}" target="_blank" rel="noopener noreferrer nofollow" class="btn-card" style="margin-top:15px; display:inline-block;">${texteActionBoutonRecommandation}</a>
       </div>
     `;
     conteneurListe.innerHTML += cardHTML;
