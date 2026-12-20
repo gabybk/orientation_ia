@@ -15,6 +15,33 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+// --- CHARGEMENT DES INFORMATIONS DU CATALOGUE RELATIONNEL ---
+async function chargerCatalogueRelationnel() {
+  const { data, error } = await client.from('ai_tools').select('name, ai_categories(categories(name)), ai_features(features(name)), ai_use_cases(score, use_cases(name))');
+  if (error) { console.warn("Catalogue complémentaire indisponible :", error.message); return []; }
+  return data || [];
+}
+function normaliserNomIA(nom) { return String(nom || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function enrichirOutilsAvecCatalogue(outils, catalogue) {
+  return outils.map(ia => {
+    const nom = normaliserNomIA(ia.nom || ia.IA);
+    const complement = catalogue.find(item => { const autreNom = normaliserNomIA(item.name); return nom === autreNom || nom.includes(autreNom) || autreNom.includes(nom); });
+    if (!complement) return ia;
+    ia.categoriesIA = (complement.ai_categories || []).map(x => x.categories && x.categories.name).filter(Boolean);
+    ia.fonctionnalitesIA = (complement.ai_features || []).map(x => x.features && x.features.name).filter(Boolean);
+    ia.casUtilisationIA = (complement.ai_use_cases || []).filter(x => x.use_cases && x.use_cases.name).sort((a,b)=>(b.score||0)-(a.score||0)).map(x=>x.use_cases.name);
+    return ia;
+  });
+}
+function genererInfosComplementaires(ia) {
+  const c=ia.categoriesIA||[], f=ia.fonctionnalitesIA||[], u=ia.casUtilisationIA||[];
+  let html='';
+  if(c.length) html += '<p><strong>Catégories :</strong> '+c.join(', ')+'</p>';
+  if(f.length) html += '<p><strong>Fonctionnalités :</strong> '+f.slice(0,4).join(', ')+'</p>';
+  if(u.length) html += '<p><strong>Exemples d’utilisation :</strong> '+u.slice(0,3).join(', ')+'</p>';
+  return html;
+}
+
 async function initialiserApplication() {
   try {
     let { data: listeOutils, error } = await client.from('outils_ia').select('*');
@@ -22,6 +49,8 @@ async function initialiserApplication() {
       console.error("Erreur Supabase :", error.message);
       return;
     }
+    const catalogue = await chargerCatalogueRelationnel();
+    listeOutils = enrichirOutilsAvecCatalogue(listeOutils, catalogue);
     console.log("Connexion Supabase réussie, chargement de la vitrine...");
     chargerVitrineCategories(listeOutils);
   } catch (err) {
@@ -117,6 +146,9 @@ async function calculerRecommandations() {
     alert("Erreur lors de la récupération des données : " + error.message);
     return;
   }
+
+  const catalogue = await chargerCatalogueRelationnel();
+  listeOutils = enrichirOutilsAvecCatalogue(listeOutils, catalogue);
 
   let tableRecommandations = listeOutils.map(ia => {
     let scoreAdéquation = 0;
@@ -309,6 +341,7 @@ function afficherResultats(listeIA) {
           <p><strong>Mémoire immédiate :</strong> ${contexte}</p>
           <p><strong>Raisonnement :</strong> ${benchmark}</p>
           <p><strong>Tarif :</strong> ${coutIA}</p>
+          ${genererInfosComplementaires(ia)}
           
           ${blocDefautsHTML}
         </div>
