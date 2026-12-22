@@ -250,6 +250,29 @@ async function calculerRecommandations() {
   afficherResultats(tableRecommandations);
 }
 
+// Construit les informations complémentaires affichées dans chaque recommandation.
+function genererInfosComplementaires(ia) {
+  const categories = Array.isArray(ia.categoriesIA) ? ia.categoriesIA : [];
+  const fonctionnalites = Array.isArray(ia.fonctionnalitesIA) ? ia.fonctionnalitesIA : [];
+  const casUtilisation = Array.isArray(ia.casUtilisationIA) ? ia.casUtilisationIA : [];
+
+  const afficherListe = (titre, elements, limite) => {
+    const propres = elements
+      .filter(element => typeof element === 'string' && element.trim())
+      .slice(0, limite);
+    if (propres.length === 0) return '';
+    return `<p><strong>${titre} :</strong> ${propres.map(element => escapeHTML(element)).join(' · ')}</p>`;
+  };
+
+  return `
+    <div class="infos-complementaires" style="margin-top:10px;">
+      ${afficherListe('Catégories', categories, 3)}
+      ${afficherListe('Fonctionnalités', fonctionnalites, 3)}
+      ${afficherListe('Exemples d’utilisation', casUtilisation, 2)}
+    </div>
+  `;
+}
+
 function afficherResultats(listeIA) {
   const sectionResultats = document.getElementById('resultats-section');
   const conteneurListe = document.getElementById('liste-ia');
