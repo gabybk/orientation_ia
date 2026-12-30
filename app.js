@@ -7,8 +7,20 @@ function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => entities[char]);
 }
 function safeExternalUrl(value) {
-  try { const url = new URL(String(value || ''), window.location.origin); return ['https:','http:'].includes(url.protocol) ? escapeHTML(url.href) : '#'; }
-  catch (_) { return '#'; }
+  try {
+    const url = new URL(String(value || ''), window.location.origin);
+    // N'accepter que les liens HTTPS sans identifiants intégrés.
+    if (url.protocol !== 'https:' || url.username || url.password) return '#';
+    return escapeHTML(url.href);
+  } catch (_) {
+    return '#';
+  }
+}
+
+function noteSecurisee(value, valeurParDefaut = 7) {
+  const nombre = Number(value);
+  if (!Number.isFinite(nombre)) return valeurParDefaut;
+  return Math.min(10, Math.max(0, nombre));
 }
 
 
@@ -20,6 +32,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnRecommander = document.getElementById('btn-recommander');
   if (btnRecommander) {
     btnRecommander.addEventListener('click', calculerRecommandations);
+  }
+  const formulaire = document.getElementById('form-orientation');
+  if (formulaire) {
+    formulaire.addEventListener('submit', event => {
+      event.preventDefault();
+      calculerRecommandations();
+    });
   }
 });
 
@@ -234,9 +253,10 @@ async function calculerRecommandations() {
       }
     }
 
-    let noteInterface = ia.score_qualite_interface || 7;
-    let noteRapidite = ia.score_rapidite || 7;
-    
+    // Les notes du catalogue sont converties en nombres bornés.
+    const noteInterface = noteSecurisee(ia.score_qualite_interface);
+    const noteRapidite = noteSecurisee(ia.score_rapidite);
+
     ia.scoreCalculé = noteInterface + noteRapidite;
     ia.scoreAdéquation = scoreAdéquation;
     ia.criteresEchoues = criteresEchoues;
